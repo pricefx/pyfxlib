@@ -184,6 +184,22 @@ def test_to_pandas_handles_a_mix_of_column_types_in_one_answer() -> None:
     assert frame.iloc[1].isna().all()
 
 
+def test_every_public_model_sent_with_a_kind_is_final() -> None:
+    """pyfxlib's query models are the source of truth: subclassing one is a type error."""
+    not_final = sorted(
+        name
+        for name, model in vars(pyfxlib.schema.query).items()
+        if not name.startswith("_")
+        and isinstance(model, type)
+        and issubclass(model, pyfxlib.schema.PfxCamelCaseModel)
+        and (kind := model.model_fields.get("kind")) is not None
+        and isinstance(kind.default, str)
+        and not getattr(model, "__final__", False)
+    )
+
+    assert not not_final, f"{not_final} must be decorated with @final"
+
+
 @pytest.mark.parametrize(
     "table,kind",
     [

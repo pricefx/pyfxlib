@@ -8,6 +8,8 @@
   (exported from `pyfxlib.schema`), the database it lives in: `PA` for datamarts, data sources,
   data feeds, rollups and model tables, `PB` for everything else. A query cannot join tables of
   different groups. A model without a default kind or a group is rejected when defined.
+- Every Query API table, stage and expression model is `@final`: pyfxlib's models are the
+  source of truth, so type checkers reject subclassing one.
 - `QueryCompatibility`, `Usage`, `UsageCategory` and `Requirement` are exported from
   `pyfxlib.lowlevel`, to check what a backend supports before building a query:
   `QueryCompatibility.for_backend(version).supports_table(model, *fields)` tells whether a

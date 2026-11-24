@@ -19,7 +19,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import date, datetime
 from enum import StrEnum, unique
-from typing import Any, ClassVar, Literal, Optional, Self, TYPE_CHECKING, TypeAlias
+from typing import Any, ClassVar, final, Literal, Optional, Self, TYPE_CHECKING, TypeAlias
 import warnings
 
 import pandas as pd
@@ -458,6 +458,7 @@ class QueryTable(PfxCamelCaseModel):
         return field.default
 
 
+@final
 class CompanyParameterTables(QueryTable):
     """Company parameter tables table."""
 
@@ -466,6 +467,7 @@ class CompanyParameterTables(QueryTable):
     kind: Literal["companyParameterTables"] = "companyParameterTables"
 
 
+@final
 class CompanyParameterRows(QueryTable):
     """Company parameters rows table."""
 
@@ -482,6 +484,7 @@ if TYPE_CHECKING:
     CompanyParametersRows = CompanyParameterRows
 
 
+@final
 class Customers(QueryTable):
     """Customers table."""
 
@@ -490,6 +493,7 @@ class Customers(QueryTable):
     kind: Literal["customers"] = "customers"
 
 
+@final
 class Sellers(QueryTable):
     """Sellers table."""
 
@@ -498,6 +502,7 @@ class Sellers(QueryTable):
     kind: Literal["sellers"] = "sellers"
 
 
+@final
 class ActionItems(QueryTable):
     """Action items table."""
 
@@ -506,6 +511,7 @@ class ActionItems(QueryTable):
     kind: Literal["actionItems"] = "actionItems"
 
 
+@final
 class Products(QueryTable):
     """Products table."""
 
@@ -514,6 +520,7 @@ class Products(QueryTable):
     kind: Literal["products"] = "products"
 
 
+@final
 class ProductCompetitions(QueryTable):
     """Product competitions table."""
 
@@ -522,6 +529,7 @@ class ProductCompetitions(QueryTable):
     kind: Literal["productCompetitions"] = "productCompetitions"
 
 
+@final
 class ProductReferences(QueryTable):
     """Product references table."""
 
@@ -530,6 +538,7 @@ class ProductReferences(QueryTable):
     kind: Literal["productReferences"] = "productReferences"
 
 
+@final
 class ProductBillOfMaterials(QueryTable):
     """Product bill of materials table."""
 
@@ -538,6 +547,7 @@ class ProductBillOfMaterials(QueryTable):
     kind: Literal["productBillOfMaterials"] = "productBillOfMaterials"
 
 
+@final
 class JobStatusTrackers(QueryTable):
     """Job status trackers table."""
 
@@ -546,6 +556,7 @@ class JobStatusTrackers(QueryTable):
     kind: Literal["jobStatusTrackers"] = "jobStatusTrackers"
 
 
+@final
 class ProductExtensionRows(QueryTable):
     """Product extension rows table."""
 
@@ -555,6 +566,7 @@ class ProductExtensionRows(QueryTable):
     product_extension_name: str
 
 
+@final
 class CustomerExtensionRows(QueryTable):
     """Customer extension rows table."""
 
@@ -564,6 +576,7 @@ class CustomerExtensionRows(QueryTable):
     customer_extension_name: str
 
 
+@final
 class SellerExtensionRows(QueryTable):
     """Seller extension rows table."""
 
@@ -573,6 +586,7 @@ class SellerExtensionRows(QueryTable):
     seller_extension_name: str
 
 
+@final
 class ConditionRecords(QueryTable):
     """Condition records table."""
 
@@ -582,6 +596,7 @@ class ConditionRecords(QueryTable):
     condition_record_set_unique_name: str
 
 
+@final
 class HistoricalConditionRecords(QueryTable):
     """Historical condition records table."""
 
@@ -591,6 +606,7 @@ class HistoricalConditionRecords(QueryTable):
     condition_record_set_unique_name: str
 
 
+@final
 class QuoteLineItems(QueryTable):
     """Quote line items table."""
 
@@ -600,6 +616,7 @@ class QuoteLineItems(QueryTable):
     quote_unique_name: str
 
 
+@final
 class RebateLineItems(QueryTable):
     """Rebate line items table."""
 
@@ -609,6 +626,7 @@ class RebateLineItems(QueryTable):
     rebate_unique_name: str
 
 
+@final
 class ContractLineItems(QueryTable):
     """Contract line items table."""
 
@@ -618,6 +636,7 @@ class ContractLineItems(QueryTable):
     contract_unique_name: str
 
 
+@final
 class CompensationLineItems(QueryTable):
     """Compensation line items table."""
 
@@ -627,6 +646,7 @@ class CompensationLineItems(QueryTable):
     compensation_unique_name: str
 
 
+@final
 class Claims(QueryTable):
     """Claims table."""
 
@@ -635,6 +655,7 @@ class Claims(QueryTable):
     kind: Literal["claims"] = "claims"
 
 
+@final
 class ClaimLineItems(QueryTable):
     """Claim line items table."""
 
@@ -644,6 +665,7 @@ class ClaimLineItems(QueryTable):
     claim_unique_name: str
 
 
+@final
 class CalculationGrids(QueryTable):
     """Calculation grids table."""
 
@@ -652,6 +674,7 @@ class CalculationGrids(QueryTable):
     kind: Literal["calculationGrids"] = "calculationGrids"
 
 
+@final
 class CalculationGridLineItems(QueryTable):
     """Calculation grid line items table."""
 
@@ -661,6 +684,7 @@ class CalculationGridLineItems(QueryTable):
     calculation_grid_id: int
 
 
+@final
 class PriceLists(QueryTable):
     """Price lists table."""
 
@@ -669,6 +693,7 @@ class PriceLists(QueryTable):
     kind: Literal["priceLists"] = "priceLists"
 
 
+@final
 class PriceListLineItems(QueryTable):
     """Price list items table."""
 
@@ -678,6 +703,7 @@ class PriceListLineItems(QueryTable):
     price_list_id: int
 
 
+@final
 class PriceGrids(QueryTable):
     """Price grids table."""
 
@@ -686,6 +712,7 @@ class PriceGrids(QueryTable):
     kind: Literal["priceGrids"] = "priceGrids"
 
 
+@final
 class PriceGridLineItems(QueryTable):
     """Price grid line items table."""
 
@@ -695,6 +722,7 @@ class PriceGridLineItems(QueryTable):
     price_grid_id: int
 
 
+@final
 class RebateRecords(QueryTable):
     """Rebate records table."""
 
@@ -704,6 +732,7 @@ class RebateRecords(QueryTable):
     rebate_record_set_id: int
 
 
+@final
 class CompensationRecords(QueryTable):
     """Compensation records table."""
 
@@ -713,6 +742,7 @@ class CompensationRecords(QueryTable):
     compensation_record_set_id: int
 
 
+@final
 class PADataSource(QueryTable):
     """Data source table.
 
@@ -730,6 +760,7 @@ class PADataSource(QueryTable):
     data_source_unique_name: str
 
 
+@final
 class PADatamart(QueryTable):
     """Datamart table."""
 
@@ -741,6 +772,7 @@ class PADatamart(QueryTable):
     uom: Optional[str] = None
 
 
+@final
 class PADataFeed(QueryTable):
     """Data feed table.
 
@@ -757,6 +789,7 @@ class PADataFeed(QueryTable):
     data_feed_unique_name: str
 
 
+@final
 class PAModelTable(QueryTable):
     """PA Model table."""
 
@@ -767,6 +800,7 @@ class PAModelTable(QueryTable):
     table_name: str
 
 
+@final
 class PARollup(QueryTable):
     """PA Rollup table."""
 
@@ -776,6 +810,7 @@ class PARollup(QueryTable):
     rollup_label: str
 
 
+@final
 class CustomForms(QueryTable):
     """Custom forms table."""
 
@@ -785,6 +820,7 @@ class CustomForms(QueryTable):
     custom_form_type_unique_name: str
 
 
+@final
 class Users(QueryTable):
     """Users table."""
 
@@ -834,6 +870,7 @@ Table: TypeAlias = (
 # All Selectables
 
 
+@final
 class SourceColumnReference(PfxCamelCaseModel):
     """Source column class."""
 
@@ -842,6 +879,7 @@ class SourceColumnReference(PfxCamelCaseModel):
     column: str
 
 
+@final
 class PreviousStageColumnReference(PfxCamelCaseModel):
     """Previous stage column class."""
 
@@ -850,6 +888,7 @@ class PreviousStageColumnReference(PfxCamelCaseModel):
     column: str
 
 
+@final
 class PipelineColumnReference(PfxCamelCaseModel):
     """Joined pipeline column class."""
 
@@ -858,6 +897,7 @@ class PipelineColumnReference(PfxCamelCaseModel):
     column: str
 
 
+@final
 class InputColumnReference(PfxCamelCaseModel):
     """Input column reference."""
 
@@ -867,6 +907,7 @@ class InputColumnReference(PfxCamelCaseModel):
     column: str
 
 
+@final
 class OutputColumnReference(PfxCamelCaseModel):
     """Output column reference."""
 
@@ -876,6 +917,7 @@ class OutputColumnReference(PfxCamelCaseModel):
     column: str
 
 
+@final
 class CalculationResultColumnReference(PfxCamelCaseModel):
     """Calculation result column reference."""
 
@@ -884,6 +926,7 @@ class CalculationResultColumnReference(PfxCamelCaseModel):
     element_name: str
 
 
+@final
 class ActiveCalculationResultColumnReference(PfxCamelCaseModel):
     """Active calculation result column reference."""
 
@@ -894,6 +937,7 @@ class ActiveCalculationResultColumnReference(PfxCamelCaseModel):
     element_name: str
 
 
+@final
 class PreviousCalculationResultColumnReference(PfxCamelCaseModel):
     """Previous calculation result column reference."""
 
@@ -904,6 +948,7 @@ class PreviousCalculationResultColumnReference(PfxCamelCaseModel):
     element_name: str
 
 
+@final
 class LiteralValue(PfxCamelCaseModel):
     """Literal class."""
 
@@ -1007,6 +1052,7 @@ class _ScalarFunction(PfxCamelCaseModel):
         return self
 
 
+@final
 class PreviousStageWindowFunctionCall(PfxCamelCaseModel):
     """The function a window function applies over its frame."""
 
@@ -1015,6 +1061,7 @@ class PreviousStageWindowFunctionCall(PfxCamelCaseModel):
     arguments: list["PreviousStageExpression"] = Field(default_factory=list)
 
 
+@final
 class PreviousStageWindowFunction(PfxCamelCaseModel):
     """Window function class."""
 
@@ -1026,12 +1073,14 @@ class PreviousStageWindowFunction(PfxCamelCaseModel):
     function: PreviousStageWindowFunctionCall
 
 
+@final
 class PreviousStageFunction(_ScalarFunction):
     """Function class."""
 
     arguments: list["PreviousStageExpression"] = Field(default_factory=list)
 
 
+@final
 class PreviousStageRankOverFunction(PfxCamelCaseModel):
     """Ranking function over a sort order, e.g. `percentRankOver(asc(a))`."""
 
@@ -1049,6 +1098,7 @@ PreviousStageExpression: TypeAlias = (
 )
 
 
+@final
 class SourceFunction(_ScalarFunction):
     """Source Function class."""
 
@@ -1072,6 +1122,7 @@ SourceExpression: TypeAlias = (
 )
 
 
+@final
 class SourceSelectable(PfxCamelCaseModel):
     """Source Selectable class."""
 
@@ -1080,6 +1131,7 @@ class SourceSelectable(PfxCamelCaseModel):
     alias: str
 
 
+@final
 class PreviousStageSelectable(PfxCamelCaseModel):
     """Selectable class."""
 
@@ -1091,6 +1143,7 @@ class PreviousStageSelectable(PfxCamelCaseModel):
 # Special case for aggregable expressions
 
 
+@final
 class PreviousStageFunctionAgg(PfxCamelCaseModel):
     """Function agg class."""
 
@@ -1099,6 +1152,7 @@ class PreviousStageFunctionAgg(PfxCamelCaseModel):
     arguments: list[PreviousStageExpression] = Field(default_factory=list)
 
 
+@final
 class AggregateScalarFunction(_ScalarFunction):
     """Scalar function over aggregates, e.g. `div(sum(a), sum(b))`.
 
@@ -1114,6 +1168,7 @@ ExpressionAgg: TypeAlias = (
 )
 
 
+@final
 class PreviousStageSelectableAgg(PfxCamelCaseModel):
     """Selectable agg class."""
 
@@ -1125,6 +1180,7 @@ class PreviousStageSelectableAgg(PfxCamelCaseModel):
 # All the stage types
 
 
+@final
 class Source(PfxCamelCaseModel):
     """Source class."""
 
@@ -1142,6 +1198,7 @@ class JoinType(StrEnum):
     LEFT_OUTER = "LEFT_OUTER"
 
 
+@final
 class JoinTableFunction(_ScalarFunction):
     """Function class for joins against a table."""
 
@@ -1161,6 +1218,7 @@ JoinTableExpression: TypeAlias = (
 )
 
 
+@final
 class JoinTableSelectable(PfxCamelCaseModel):
     """Selectable class for joins against a table."""
 
@@ -1169,6 +1227,7 @@ class JoinTableSelectable(PfxCamelCaseModel):
     alias: str
 
 
+@final
 class JoinPipelineFunction(_ScalarFunction):
     """Function class for joins against a pipeline."""
 
@@ -1180,6 +1239,7 @@ JoinPipelineExpression: TypeAlias = (
 )
 
 
+@final
 class JoinPipelineSelectable(PfxCamelCaseModel):
     """Selectable class for joins against a pipeline."""
 
@@ -1188,6 +1248,7 @@ class JoinPipelineSelectable(PfxCamelCaseModel):
     alias: str
 
 
+@final
 class JoinTable(PfxCamelCaseModel):
     """Join against a table."""
 
@@ -1200,6 +1261,7 @@ class JoinTable(PfxCamelCaseModel):
     criteria: JoinTableExpression
 
 
+@final
 class JoinPipeline(PfxCamelCaseModel):
     """Join against another pipeline."""
 
@@ -1215,6 +1277,7 @@ class JoinPipeline(PfxCamelCaseModel):
 Join: TypeAlias = JoinTable | JoinPipeline
 
 
+@final
 class AddColumns(PfxCamelCaseModel):
     """Add columns class."""
 
@@ -1222,6 +1285,7 @@ class AddColumns(PfxCamelCaseModel):
     columns: list[PreviousStageSelectable] = Field(min_length=1)
 
 
+@final
 class RemoveColumns(PfxCamelCaseModel):
     """Remove columns class."""
 
@@ -1229,6 +1293,7 @@ class RemoveColumns(PfxCamelCaseModel):
     columns: list[str] = Field(min_length=1)
 
 
+@final
 class RetainColumns(PfxCamelCaseModel):
     """Retain columns class."""
 
@@ -1236,6 +1301,7 @@ class RetainColumns(PfxCamelCaseModel):
     columns: list[str] = Field(min_length=1)
 
 
+@final
 class SelectColumns(PfxCamelCaseModel):
     """Select columns class."""
 
@@ -1243,6 +1309,7 @@ class SelectColumns(PfxCamelCaseModel):
     columns: list[PreviousStageSelectable] = Field(min_length=1)
 
 
+@final
 class Filter(PfxCamelCaseModel):
     """Filter class."""
 
@@ -1250,6 +1317,7 @@ class Filter(PfxCamelCaseModel):
     criteria: PreviousStageExpression
 
 
+@final
 class Aggregate(PfxCamelCaseModel):
     """Aggregate class."""
 
@@ -1258,12 +1326,14 @@ class Aggregate(PfxCamelCaseModel):
     dimensions: list[PreviousStageExpression] = Field(default_factory=list)
 
 
+@final
 class Distinct(PfxCamelCaseModel):
     """Distinct class."""
 
     kind: Literal["distinct"] = "distinct"
 
 
+@final
 class Take(PfxCamelCaseModel):
     """Take class."""
 
@@ -1281,6 +1351,7 @@ class OrderDirection(StrEnum):
     DESC_NULLS_LAST = "DESC_NULLS_LAST"
 
 
+@final
 class Order(PfxCamelCaseModel):
     """Order class."""
 
@@ -1289,6 +1360,7 @@ class Order(PfxCamelCaseModel):
     direction: OrderDirection
 
 
+@final
 class Sort(PfxCamelCaseModel):
     """Sort class."""
 
@@ -1313,6 +1385,7 @@ Stage: TypeAlias = (
 ###
 
 
+@final
 class Pipeline(PfxCamelCaseModel):
     """Pipeline class."""
 
