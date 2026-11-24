@@ -31,7 +31,9 @@ Some features need a more recent backend:
 - listing tables and their columns (`query_meta_tables`, `query_meta_table`), from 16.3.16 or
   17.0.7 (`QUERY_META_TABLES_SINCE`);
 - some tables, functions and other features of the Query API (`query_meta`, `query_execute`),
-  whose use raises `UnsupportedQueryError` on an older backend.
+  whose use raises `UnsupportedQueryError` on an older backend. To check beforehand, ask
+  `conn.query_compatibility()`: `supports(Operation.SAFE_DIV)`, `supports(Users)`, or
+  `check(pipeline)` for a whole query.
 
 ## Quick Start
 

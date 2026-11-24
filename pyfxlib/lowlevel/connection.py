@@ -137,6 +137,15 @@ class ConnectionAsync(ABC):
         """
         return (await self._fetch_backend_version()).model_dump()
 
+    async def query_compatibility(self) -> QueryCompatibility:
+        """What the Query API of the backend accepts, to check a query before sending it.
+
+        Built from the backend version, which a remote connection fetches once and keeps: see
+        `backend_version`. E.g. `(await conn.query_compatibility()).supports(Operation.SAFE_DIV)`,
+        or `.check(pipeline)`: see `pyfxlib.lowlevel.querycompat`.
+        """
+        return QueryCompatibility.for_backend(await self._fetch_backend_version())
+
     @abstractmethod
     async def _fetch_backend_version(self) -> BackendVersion:
         """Fetch the backend version information, validated, for internal pyfxlib use only.
@@ -703,8 +712,8 @@ class ConnectionRemote(ConnectionAsync):
     def __repr__(self) -> str:
         return f"ConnectionRemote({self.endpoint})"
 
-    async def _get_query_compatibility(self) -> QueryCompatibility:
-        """What the backend Query API accepts, from the version kept for this connection."""
+    async def query_compatibility(self) -> QueryCompatibility:
+        """See `ConnectionAsync` corresponding method."""
         if self._query_compatibility is None:
             version = await self._fetch_backend_version()
             self._query_compatibility = QueryCompatibility.for_backend(version)
@@ -1244,7 +1253,7 @@ class ConnectionRemote(ConnectionAsync):
 
     async def query_meta(self, query: dict[str, Any]) -> QueryAnswerMeta:
         """See `ConnectionAsync` corresponding method."""
-        adapted = await adapt_query_to_backend(query, self._get_query_compatibility)
+        adapted = await adapt_query_to_backend(query, self.query_compatibility)
         response = await self.session.post(
             f"{self.endpoint}/queryapi.meta",
             json={"data": {"query": adapted}},
@@ -1253,7 +1262,7 @@ class ConnectionRemote(ConnectionAsync):
 
     async def query_execute(self, query: dict[str, Any]) -> list[list[Any]]:
         """See `ConnectionAsync` corresponding method."""
-        adapted = await adapt_query_to_backend(query, self._get_query_compatibility)
+        adapted = await adapt_query_to_backend(query, self.query_compatibility)
         response = await self.session.post(
             f"{self.endpoint}/queryapi.execute",
             json={"data": {"query": adapted}},
@@ -1263,7 +1272,7 @@ class ConnectionRemote(ConnectionAsync):
     async def query_meta_tables(self, kind: str) -> list[dict[str, Any]]:
         """See `ConnectionAsync` corresponding method."""
         await self._require_backend(QUERY_META_TABLES_SINCE, "queryapi.meta/tables")
-        adapted = await adapt_table_to_backend({"kind": kind}, self._get_query_compatibility)
+        adapted = await adapt_table_to_backend({"kind": kind}, self.query_compatibility)
         response = await self.session.post(
             f"{self.endpoint}/queryapi.meta/tables",
             json={"data": {"kind": adapted["kind"]}},
@@ -1273,7 +1282,7 @@ class ConnectionRemote(ConnectionAsync):
     async def query_meta_table(self, table: dict[str, Any]) -> list[dict[str, Any]]:
         """See `ConnectionAsync` corresponding method."""
         await self._require_backend(QUERY_META_TABLES_SINCE, "queryapi.meta/table")
-        adapted = await adapt_table_to_backend(table, self._get_query_compatibility)
+        adapted = await adapt_table_to_backend(table, self.query_compatibility)
         response = await self.session.post(
             f"{self.endpoint}/queryapi.meta/table",
             json={"data": {"table": adapted}},
@@ -1770,6 +1779,10 @@ class ConnectionComposed(ConnectionAsync):
         """See `ConnectionAsync` corresponding method."""
         return await self._default._fetch_backend_version()
 
+    async def query_compatibility(self) -> QueryCompatibility:
+        """See `ConnectionAsync` corresponding method."""
+        return await self._default.query_compatibility()
+
     async def send_notification(self, notification: Notification) -> dict[str, Any]:
         """See `ConnectionAsync` corresponding method."""
         return await self._default.send_notification(notification)
@@ -2093,6 +2106,10 @@ class ConnectionSync:
     def backend_version(self) -> dict[str, int]:
         """See `ConnectionAsync` corresponding method."""
         return self._run_sync(self._conn.backend_version())
+
+    def query_compatibility(self) -> QueryCompatibility:
+        """See `ConnectionAsync` corresponding method."""
+        return self._run_sync(self._conn.query_compatibility())
 
     def send_notification(self, notification: Notification) -> dict[str, Any]:
         """See `ConnectionAsync` corresponding method."""

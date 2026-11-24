@@ -14,6 +14,7 @@
 
 from collections.abc import Iterator, Set
 import copy
+from datetime import date
 import logging
 from typing import Any, get_args, Literal
 
@@ -23,12 +24,15 @@ import pytest
 from tests.unit.backend_versions import supported_by_every_backend_from
 
 from pyfxlib.lowlevel.querycompat import (
+    _feature_usages,
     _field_usage,
+    _MODEL_KIND_USAGES,
     _REQUIREMENTS,
     _TABLE_KIND_RENAMES,
     _usages,
     adapt_query_to_backend,
     adapt_table_to_backend,
+    Feature,
     QueryCompatibility,
     QueryCompatibilityProvider,
     Requirement,
@@ -37,22 +41,45 @@ from pyfxlib.lowlevel.querycompat import (
     UsageCategory,
 )
 from pyfxlib.schema import (
+    AddColumns,
+    AdvancedCriteria,
     BackendVersion,
     CompanyParameterRows,
+    Frame,
+    FrameExclusion,
+    FrameType,
     HistoricalConditionRecords,
+    JoinPipeline,
+    JoinTable,
+    LiteralValue,
     LiteralValueType,
     MIN_DEPRECATED_BACKEND_VERSION,
+    Notification,
     Operation,
     OperationAgg,
     PADataFeed,
+    PADatamart,
     PADataSource,
+    PfxCamelCaseModel,
+    Pipeline,
+    PreviousStageSelectable,
+    PreviousStageWindowFunction,
+    PreviousStageWindowFunctionCall,
     Products,
     QueryTable,
     RankOverOperation,
+    SelectColumns,
+    Source,
+    SourceColumnReference,
+    SourceFunction,
+    SourceSelectable,
     Table,
     TableGroup,
+    UnboundedFollowing,
+    UnboundedPreceding,
     Users,
     VersionBounds,
+    WindowOperation,
 )
 import pyfxlib.schema.query as query_schema
 
@@ -409,8 +436,12 @@ async def test_a_table_field_on_its_own_is_rejected_by_backends_predating_it() -
     ]
 
 
+def _at(version: str) -> QueryCompatibility:
+    return QueryCompatibility.for_backend(BackendVersion.parse(version))
+
+
 @pytest.mark.parametrize(
-    "version,table,supported",
+    "version,feature,supported",
     [
         ("15.0.0", Products, True),
         ("17.0.6", Users, False),
@@ -422,92 +453,272 @@ async def test_a_table_field_on_its_own_is_rejected_by_backends_predating_it() -
         # Renamed kinds are rewritten for any backend.
         ("15.0.0", PADataFeed, True),
         ("15.0.0", PADataSource, True),
+        ("15.0.9", SelectColumns, False),
+        ("15.1.0", SelectColumns, True),
+        # A join on a pipeline sends `join.pipeline`, a required field.
+        ("16.3.9", JoinPipeline, False),
+        ("16.3.9", JoinTable, True),
+        ("16.3.10", JoinPipeline, True),
+        ("15.0.4", PreviousStageWindowFunction, False),
+        ("15.0.5", PreviousStageWindowFunction, True),
+        ("16.3.5", Operation.SAFE_DIV, False),
+        ("17.2.0", Operation.SAFE_DIV, True),
+        ("16.3.5", RankOverOperation.PERCENT_RANK_OVER, False),
+        ("16.2.2", Operation.GREATEST, False),
+        ("16.2.3", Operation.GREATEST, True),
+        ("15.0.0", OperationAgg.SUM, True),
+        ("16.3.6", LiteralValueType.DURATION, False),
+        ("16.3.7", LiteralValueType.DURATION, True),
+        # The function a window function applies needs window functions.
+        ("15.0.4", WindowOperation.ROW_NUMBER, False),
+        ("15.0.5", WindowOperation.ROW_NUMBER, True),
+        ("15.0.4", PreviousStageWindowFunctionCall, False),
+        ("15.0.5", PreviousStageWindowFunctionCall, True),
     ],
 )
-def test_supports_table_follows_the_table_requirement(
-    version: str, table: type[QueryTable], supported: bool
+def test_supports_follows_the_requirements_of_the_feature(
+    version: str, feature: Feature, supported: bool
 ) -> None:
-    compatibility = QueryCompatibility.for_backend(BackendVersion.parse(version))
-
-    assert compatibility.supports_table(table) is supported
+    assert _at(version).supports(feature) is supported
 
 
-_16_3_5 = QueryCompatibility.for_backend(BackendVersion.parse("16.3.5"))
+_16_3_5 = _at("16.3.5")
 
 
-def _schema_usages() -> frozenset[Usage]:
-    """Every usage the query schema can produce, named as the DTO sends it."""
-    table_kinds = {
-        kind
-        for model in get_args(Table)
-        for kind in get_args(model.model_fields["kind"].annotation)
+def _schema_features() -> Iterator[tuple[Feature, tuple[str, ...]]]:
+    """Every feature of the schema, each model with all of its optional fields named."""
+    for enum in (Operation, OperationAgg, RankOverOperation, WindowOperation, LiteralValueType):
+        for member in enum:
+            yield member, ()
+    for model in _MODEL_KIND_USAGES:
+        yield model, tuple(name for name in model.model_fields if name != "kind")
+
+
+def test_every_requirement_can_be_asked_about() -> None:
+    """A requirement misspelled in `_REQUIREMENTS`, or out of reach of `supports`, fails here."""
+    reachable = {
+        usage
+        for feature, fields in _schema_features()
+        for usage in _feature_usages(feature, fields)
     }
-    usages = {Usage(UsageCategory.TABLE, kind) for kind in table_kinds}
-    for model in vars(query_schema).values():
-        if not (isinstance(model, type) and issubclass(model, BaseModel)):
-            continue
-        kind_field = model.model_fields.get("kind")
-        if kind_field is None:
-            continue
-        # Checking a list only because of the breaking change on datasource and datafeed
-        # TODO: once the braking change is not covered anymore, jsut check the value
-        for kind in get_args(kind_field.annotation):
-            if kind not in table_kinds:
-                usages.add(Usage(UsageCategory.KIND, kind))
-            usages.update(
-                _field_usage(kind, name, field)
-                for name, field in model.model_fields.items()
-                if name != "kind"
-            )
-    usages.update(
-        Usage(UsageCategory.FUNCTION, member.value)
-        for enum in (Operation, OperationAgg, RankOverOperation)
-        for member in enum
-    )
-    usages.update(Usage(UsageCategory.LITERAL_TYPE, member.value) for member in LiteralValueType)
-    return frozenset(usages)
+
+    assert not set(_REQUIREMENTS) - reachable
 
 
-def test_every_requirement_is_a_usage_of_the_schema() -> None:
-    """A requirement misspelled in `_REQUIREMENTS` would never be checked."""
-    assert not set(_REQUIREMENTS) - _schema_usages()
-
-
-def test_supports_table_counts_optional_fields_only_when_named() -> None:
-    assert _16_3_5.supports_table(CompanyParameterRows)
-    assert not _16_3_5.supports_table(CompanyParameterRows, "target_date")
-    assert QueryCompatibility.for_backend(BackendVersion.parse("16.3.6")).supports_table(
-        CompanyParameterRows, "target_date"
-    )
+def test_supports_counts_optional_fields_only_when_named() -> None:
+    assert _16_3_5.supports(CompanyParameterRows)
+    assert not _16_3_5.supports(CompanyParameterRows, "target_date")
+    assert _at("16.3.6").supports(CompanyParameterRows, "target_date")
 
 
 @pytest.mark.parametrize("field", ["targetDate", "kind", "nope"])
-def test_supports_table_rejects_what_is_not_a_field_of_the_table(field: str) -> None:
+def test_supports_rejects_what_is_not_a_field_of_the_model(field: str) -> None:
     with pytest.raises(ValueError, match="CompanyParameterRows has no field"):
-        _16_3_5.supports_table(CompanyParameterRows, field)
+        _16_3_5.supports(CompanyParameterRows, field)
 
 
-def test_supports_table_counts_the_optional_fields_always_sent() -> None:
+def test_supports_counts_the_optional_fields_always_sent() -> None:
     """A field whose default is not None is sent anyway, so `check` would see it too."""
-
-    class WithFlag(QueryTable):
-        group = TableGroup.PB
-
-        kind: Literal["withFlag"] = "withFlag"
-        include_inactive: bool = False
-
-    usage = Usage(UsageCategory.FIELD, "withFlag.includeInactive")
+    usage = Usage(UsageCategory.FIELD, "source.columns")
     compatibility = QueryCompatibility(
         _16_3_5.version, {usage: Requirement(VersionBounds("99.0.0"), "PFUN-0")}
     )
 
-    assert not compatibility.supports_table(WithFlag)
-    assert usage in set(_usages(WithFlag().model_dump(by_alias=True), is_table=True))
+    assert not compatibility.supports(Source)
+    assert usage in set(_usages(Source(table=Products()).model_dump(mode="json")))
 
 
-def test_supports_table_rejects_the_query_table_base() -> None:
-    with pytest.raises(TypeError, match="QueryTable is not a Query API table"):
-        _16_3_5.supports_table(QueryTable)
+@pytest.mark.parametrize("model", [Frame, AdvancedCriteria, Notification])
+def test_supports_rejects_what_is_no_query_model(model: type[PfxCamelCaseModel]) -> None:
+    """Out of the `Feature` type, so only reachable by a caller not type checked."""
+    with pytest.raises(TypeError, match="is not a Query API model"):
+        _16_3_5.supports(model)  # type: ignore[arg-type]
+
+
+def test_supports_rejects_a_table_no_query_accepts() -> None:
+    """A table model out of `Table`, `QueryTable` itself included, cannot be sent in a query."""
+
+    class NewTable(QueryTable):
+        group = TableGroup.PB
+
+        kind: Literal["newTable"] = "newTable"
+
+    for model in (QueryTable, NewTable):
+        with pytest.raises(TypeError, match="queries only accept the tables of `Table`"):
+            _16_3_5.supports(model)  # type: ignore[arg-type]
+
+
+def test_supports_rejects_a_subclass_of_a_query_model() -> None:
+    """Query models are final, so only reachable by a caller not type checked."""
+
+    class MyDatamart(PADatamart):  # type: ignore[misc]
+        pass
+
+    with pytest.raises(TypeError, match="subclasses the Query API model PADatamart"):
+        _16_3_5.supports(MyDatamart)
+
+
+@pytest.mark.parametrize("feature", ["safeDiv", Operation.SAFE_DIV.value, 42, None])
+def test_supports_rejects_what_is_no_feature(feature: Any) -> None:
+    """Out of the `Feature` type, so only reachable by a caller not type checked."""
+    with pytest.raises(TypeError, match="is not a Feature"):
+        _16_3_5.supports(feature)
+
+
+def test_supports_rejects_fields_of_what_is_not_a_model() -> None:
+    with pytest.raises(TypeError, match="Only a model takes fields"):
+        _16_3_5.supports(Operation.SAFE_DIV, "name")
+
+
+def _pipeline() -> Pipeline:
+    """A pipeline on `users`, selecting `safeDiv` of a `DURATION` literal and a column."""
+    return Pipeline(
+        stages=[
+            Source(
+                table=Users(),
+                columns=[
+                    SourceSelectable(
+                        alias="ratio",
+                        expression=SourceFunction(
+                            name=Operation.SAFE_DIV,
+                            arguments=[
+                                LiteralValue(type=LiteralValueType.DURATION, value="PT1H"),
+                                SourceColumnReference(column="a"),
+                            ],
+                        ),
+                    )
+                ],
+            )
+        ]
+    )
+
+
+_PIPELINE_UNSUPPORTED_ON_16_3_5 = {
+    Usage(UsageCategory.TABLE, "users"),
+    Usage(UsageCategory.FUNCTION, "safeDiv"),
+    Usage(UsageCategory.LITERAL_TYPE, "DURATION"),
+}
+
+
+def test_check_raises_on_what_the_query_uses_and_the_backend_lacks() -> None:
+    with pytest.raises(UnsupportedQueryError) as raised:
+        _16_3_5.check(_pipeline())
+
+    assert set(raised.value.unsupported) == _PIPELINE_UNSUPPORTED_ON_16_3_5
+    assert "function 'safeDiv', supported from 17.2.0 (PFUN-36206)" in str(raised.value)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "query",
+    [
+        _pipeline().model_dump(mode="json"),
+        # A python mode dump holds enum members, named by their value all the same.
+        _pipeline().model_dump(),
+    ],
+    ids=["json", "python"],
+)
+async def test_sending_a_dumped_query_raises_as_check_does(query: dict[str, Any]) -> None:
+    with pytest.raises(UnsupportedQueryError) as raised:
+        await adapt_query_to_backend(query, _Backend("16.3.5"))
+
+    assert set(raised.value.unsupported) == _PIPELINE_UNSUPPORTED_ON_16_3_5
+    assert all(type(usage.name) is str for usage in raised.value.unsupported)
+
+
+def _pipeline_on_products(expression: LiteralValue) -> Pipeline:
+    """A pipeline on `products`, needing no more than 15.0.0, selecting `expression`."""
+    return Pipeline(
+        stages=[
+            Source(table=Products(), columns=[SourceSelectable(alias="a", expression=expression)])
+        ]
+    )
+
+
+@pytest.mark.parametrize("name", [WindowOperation.RANK, WindowOperation.SUM])
+def test_check_takes_a_window_function_name_as_no_scalar_function(name: WindowOperation) -> None:
+    """It needs window functions, its name being no scalar function, as `supports` says."""
+    pipeline = Pipeline(
+        stages=[
+            Source(table=Products()),
+            AddColumns(
+                columns=[
+                    PreviousStageSelectable(
+                        alias="w",
+                        expression=PreviousStageWindowFunction(
+                            frame=Frame(
+                                type=FrameType.ROWS,
+                                start=UnboundedPreceding(),
+                                end=UnboundedFollowing(),
+                                exclusion=FrameExclusion.NONE,
+                            ),
+                            function=PreviousStageWindowFunctionCall(name=name),
+                        ),
+                    )
+                ]
+            ),
+        ]
+    )
+
+    with pytest.raises(UnsupportedQueryError) as raised:
+        _at("15.0.4").check(pipeline)
+
+    assert list(raised.value.unsupported) == [Usage(UsageCategory.KIND, "windowFunction")]
+    _at("15.0.5").check(pipeline)
+
+
+def test_check_takes_a_lone_table() -> None:
+    """A table at the root is checked as a table, as `supports` and sending it do."""
+    with pytest.raises(UnsupportedQueryError) as raised:
+        _at("17.0.6").check(Users())
+
+    assert list(raised.value.unsupported) == [Usage(UsageCategory.TABLE, "users")]
+
+
+def test_check_takes_the_fields_of_a_lone_table() -> None:
+    table = CompanyParameterRows(company_parameter_unique_name="CP", target_date=date(2026, 1, 31))
+
+    with pytest.raises(UnsupportedQueryError) as raised:
+        _16_3_5.check(table)
+
+    assert list(raised.value.unsupported) == [
+        Usage(UsageCategory.FIELD, "companyParameterRows.targetDate")
+    ]
+
+
+@pytest.mark.parametrize(("version", "supported"), [("16.3.6", False), ("16.3.7", True)])
+def test_check_ignores_literal_values(version: str, supported: bool) -> None:
+    """A value pydantic cannot serialize to JSON does not keep a query from being checked."""
+    pipeline = _pipeline_on_products(LiteralValue(type=LiteralValueType.DURATION, value=object()))
+
+    if supported:
+        _at(version).check(pipeline)
+    else:
+        with pytest.raises(UnsupportedQueryError) as raised:
+            _at(version).check(pipeline)
+        assert list(raised.value.unsupported) == [
+            Usage(UsageCategory.LITERAL_TYPE, LiteralValueType.DURATION.value)
+        ]
+
+
+def test_check_ignores_a_literal_value_shaped_like_a_query_node() -> None:
+    """A literal value is data: what it holds is no table, kind, field or function used."""
+    literal = LiteralValue(
+        type=LiteralValueType.INTEGER,
+        value=[{"kind": "function", "name": "safeDiv"}, {"table": {"kind": "users"}}],
+    )
+
+    _at("15.0.0").check(_pipeline_on_products(literal))
+    assert set(_usages(literal.model_dump(mode="json"))) == {
+        Usage(UsageCategory.KIND, "literal"),
+        Usage(UsageCategory.FIELD, "literal.type"),
+        Usage(UsageCategory.FIELD, "literal.value"),
+        Usage(UsageCategory.LITERAL_TYPE, LiteralValueType.INTEGER.value),
+    }
+
+
+def test_check_passes_on_a_backend_supporting_the_query() -> None:
+    _at("17.2.0").check(_pipeline())
 
 
 def test_renamed_table_kinds_carry_no_requirement() -> None:

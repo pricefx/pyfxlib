@@ -19,7 +19,16 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import date, datetime
 from enum import StrEnum, unique
-from typing import Any, ClassVar, final, Literal, Optional, Self, TYPE_CHECKING, TypeAlias
+from typing import (
+    Any,
+    ClassVar,
+    final,
+    Literal,
+    Optional,
+    Self,
+    TYPE_CHECKING,
+    TypeAlias,
+)
 import warnings
 
 import pandas as pd
@@ -431,7 +440,10 @@ class TableGroup(StrEnum):
 
 
 class QueryTable(PfxCamelCaseModel):
-    """Base of the Query API tables, which each set `kind` as a literal with a default."""
+    """Base of the Query API tables, which each set `kind` as a literal with a default.
+
+    Not meant to be subclassed outside pyfxlib: queries only accept the tables of `Table`.
+    """
 
     group: ClassVar[TableGroup]
 
@@ -1391,6 +1403,26 @@ class Pipeline(PfxCamelCaseModel):
 
     kind: Literal["pipeline"] = "pipeline"
     stages: list[Stage] = Field(min_length=1)
+
+
+QueryModel: TypeAlias = (
+    Table
+    | Stage
+    | Pipeline
+    | SourceExpression
+    | PreviousStageExpression
+    | ExpressionAgg
+    | JoinTableExpression
+    | JoinPipelineExpression
+    # Not covered by any alias above.
+    | SourceSelectable
+    | PreviousStageSelectable
+    | PreviousStageSelectableAgg
+    | JoinTableSelectable
+    | JoinPipelineSelectable
+    | Order
+    | PreviousStageWindowFunctionCall
+)
 
 
 class QueryAnswer(PfxCamelCaseModel):

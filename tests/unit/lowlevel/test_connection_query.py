@@ -16,6 +16,7 @@ import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 import copy
 import logging
+from pathlib import Path
 from typing import Any
 
 from httpx import Response
@@ -24,7 +25,10 @@ import pytest
 from tests.unit.backend_versions import supported_by_every_backend_from
 
 from pyfxlib.lowlevel.connection import (
+    ConnectionComposed,
+    ConnectionLocal,
     ConnectionRemote,
+    ConnectionSync,
     NOTIFICATIONS_SINCE,
     QUERY_META_TABLES_SINCE,
 )
@@ -38,6 +42,7 @@ from pyfxlib.schema import (
     Notification,
     NotificationStatus,
     NotificationTopic,
+    Operation,
 )
 
 _ENDPOINT = "https://pfx.test/pricefx/partition"
@@ -202,6 +207,46 @@ async def test_the_query_compatibility_is_built_once_per_connection(
     await connection.query_meta_table(dict(_DATA_FEED))
 
     assert builds == [BackendVersion.parse("17.0.7")]
+
+
+@pytest.mark.asyncio
+async def test_the_query_compatibility_given_is_the_one_queries_are_checked_against() -> None:
+    session = _FakeSession("17.0.7")
+    connection = ConnectionRemote(_ENDPOINT, session)
+
+    compatibility = await connection.query_compatibility()
+    await connection.query_execute(_query(_DATA_FEED))
+
+    assert compatibility.version == BackendVersion.parse("17.0.7")
+    assert await connection.query_compatibility() is compatibility
+    assert session.version_fetches() == 1
+
+
+@pytest.mark.asyncio
+async def test_a_composed_connection_gives_the_query_compatibility_of_its_default() -> None:
+    remote = ConnectionRemote(_ENDPOINT, _FakeSession("16.3.5"))
+    connection = ConnectionComposed({}, remote)
+
+    compatibility = await connection.query_compatibility()
+
+    assert compatibility.version == BackendVersion.parse("16.3.5")
+    assert not compatibility.supports(Operation.SAFE_DIV)
+    # The one its default checks the queries it sends against, built once.
+    assert compatibility is await remote.query_compatibility()
+    assert await connection.query_compatibility() is compatibility
+
+
+@pytest.mark.asyncio
+async def test_a_local_connection_supports_every_query(tmp_path: Path) -> None:
+    compatibility = await ConnectionLocal(tmp_path).query_compatibility()
+
+    assert not compatibility.unsupported
+
+
+def test_a_sync_connection_gives_the_query_compatibility(tmp_path: Path) -> None:
+    connection = ConnectionSync(ConnectionLocal(tmp_path))
+
+    assert connection.query_compatibility().supports(Operation.SAFE_DIV)
 
 
 @pytest.mark.asyncio
