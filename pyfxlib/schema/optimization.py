@@ -22,11 +22,31 @@ from pyfxlib.schema.base import PfxCamelCaseModel
 
 
 class LogicInput(PfxCamelCaseModel):
-    """An input a logic expects, as the logic declares it."""
+    """An input a logic expects, as the logic declares it.
+
+    Only `name` is always set. What the other fields hold depends on the input `type`:
+    for an `INLINECONFIGURATOR`, `url` is the logic drawing the configurator; for a
+    `DMDIMFILTER`, it is the datamart dimension the values come from, e.g.
+    `"DMT.Transactions/SalesPerson"`. `value_options` holds the choices of an `OPTION`
+    or `OPTIONS` input, but other types use it otherwise, e.g. as a placeholder text.
+    """
 
     name: str
     label: Optional[str] = None
     type: Optional[str] = None
+    url: Optional[str] = None
+    # The value the logic gives the input, e.g. its default: the logic runs without
+    # the values saved in the model object.
+    value: Any = None
+    # Display settings; `tab` names the tab of a multitab dashboard showing the input.
+    formatting_options: Optional[dict[str, Any]] = None
+    value_options: Any = None
+    # Settings of the input type, e.g. the option `labels` or the matrix `columns`.
+    parameter_config: Optional[dict[str, Any]] = None
+    required: Optional[bool] = None
+    read_only: Optional[bool] = None
+    # The inputs laid out in a `ROW` or a `COLLAPSE`.
+    inputs: Optional[list["LogicInput"]] = None
 
 
 class LogicOutput(PfxCamelCaseModel):
