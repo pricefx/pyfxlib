@@ -35,7 +35,7 @@ from pyfxlib.lowlevel.connection import (
 from pyfxlib.lowlevel.constants import _DEFAULT_PAGE_SIZE, _DEFAULT_STREAM_CHUNK_SIZE
 from pyfxlib.lowlevel.session import retry
 from pyfxlib.schema.core import JobStatus
-from pyfxlib.schema.query import AdvancedCriteria, FieldRule, Operator
+from pyfxlib.schema.query import AdvancedCriteria, FilterLike, Operator
 
 T = TypeVar("T")
 
@@ -163,7 +163,7 @@ class AbstractTable(BasicEntity, ABC):
     def stream(
         self,
         chunk_size: int = _DEFAULT_STREAM_CHUNK_SIZE,
-        filters: Optional[dict[str, Any] | Sequence[FieldRule] | AdvancedCriteria] = None,
+        filters: Optional[FilterLike] = None,
         filter_aggregator: Operator = Operator.AND,
         columns: Optional[Sequence[str]] = None,
     ) -> Iterator[bytes]:
@@ -172,8 +172,9 @@ class AbstractTable(BasicEntity, ABC):
         Args:
             chunk_size: the size in bytes of the yielded chunks
             filters: optional server-side row filter. Either a `dict` mapping field
-                names to values, a sequence of `FieldRule`, or an `AdvancedCriteria`
-                for more complex combinations (all combined with `and` by default).
+                names to values, a sequence of `FieldRule`/`AdvancedCriteria`, or an
+                `AdvancedCriteria` for more complex combinations (all combined with `and` by
+                default).
             filter_aggregator: how multiple filters are combined (default: `and`).
                 Ignored when `filters` is an `AdvancedCriteria`.
             colums: option list of columns to fetch (default: all)
@@ -186,7 +187,7 @@ class AbstractTable(BasicEntity, ABC):
     def fetch_paginated(
         self,
         page_size: int = _DEFAULT_PAGE_SIZE,
-        filters: Optional[dict[str, Any] | Sequence[FieldRule] | AdvancedCriteria] = None,
+        filters: Optional[FilterLike] = None,
         filter_aggregator: Operator = Operator.AND,
         columns: Optional[Sequence[str]] = None,
     ) -> Iterator[list[dict[str, Any]]]:
@@ -195,7 +196,8 @@ class AbstractTable(BasicEntity, ABC):
         Args:
             page_size: the number of rows to fetch per page
             filters: optional server-side row filter. Either a `dict` mapping field
-                names to values, a sequence of `FieldRule`, or an `AdvancedCriteria`.
+                names to values, a sequence of `FieldRule`/`AdvancedCriteria`, or an
+                `AdvancedCriteria`.
             filter_aggregator: how multiple filters are combined (default: `and`).
                 Ignored when `filters` is an `AdvancedCriteria`.
             colums: option list of columns to fetch (default: all)
@@ -225,7 +227,7 @@ class AbstractTable(BasicEntity, ABC):
 
     def to_pandas(
         self,
-        filters: Optional[dict[str, Any] | Sequence[FieldRule] | AdvancedCriteria] = None,
+        filters: Optional[FilterLike] = None,
         filter_aggregator: Operator = Operator.AND,
         columns: Optional[Sequence[str]] = None,
         **args: dict[str, Any],
@@ -236,7 +238,8 @@ class AbstractTable(BasicEntity, ABC):
 
         Args:
             filters: optional server-side row filter. Either a `dict` mapping field
-                names to values, a sequence of `FieldRule`, or an `AdvancedCriteria`.
+                names to values, a sequence of `FieldRule`/`AdvancedCriteria`, or an
+                `AdvancedCriteria`.
             filter_aggregator: how multiple filters are combined (default: `and`).
                 Ignored when `filters` is an `AdvancedCriteria`.
             colums: option list of columns to fetch (default: all)
@@ -255,7 +258,7 @@ class AbstractTable(BasicEntity, ABC):
     def to_pandas_paginated(
         self,
         page_size: int = _DEFAULT_PAGE_SIZE,
-        filters: Optional[dict[str, Any] | Sequence[FieldRule] | AdvancedCriteria] = None,
+        filters: Optional[FilterLike] = None,
         filter_aggregator: Operator = Operator.AND,
         columns: Optional[Sequence[str]] = None,
     ) -> pd.DataFrame:
@@ -266,7 +269,8 @@ class AbstractTable(BasicEntity, ABC):
         Args:
             page_size: the number of rows to fetch per page
             filters: optional server-side row filter. Either a `dict` mapping field
-                names to values, a sequence of `FieldRule`, or an `AdvancedCriteria`.
+                names to values, a sequence of `FieldRule`/`AdvancedCriteria`, or an
+                `AdvancedCriteria`.
             filter_aggregator: how multiple filters are combined (default: `and`).
                 Ignored when `filters` is an `AdvancedCriteria`.
             colums: option list of columns to fetch (default: all)

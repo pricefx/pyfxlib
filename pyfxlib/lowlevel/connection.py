@@ -49,6 +49,7 @@ from pyfxlib.schema import (
     BackendVersion,
     CalculationResult,
     FieldRule,
+    FilterLike,
     FilterOperator,
     JobStatus,
     LogicParameters,
@@ -211,7 +212,7 @@ class ConnectionAsync(ABC):
     async def list_objects(
         self,
         type_code: str,
-        filters: Optional[dict[str, Any] | Sequence[FieldRule] | AdvancedCriteria] = None,
+        filters: Optional[FilterLike] = None,
         filter_aggregator: Optional[Operator] = None,
         start_row: Optional[int] = None,
         max_rows: Optional[int] = None,
@@ -226,7 +227,7 @@ class ConnectionAsync(ABC):
 
         Args:
             type_code: Entity TypeCode
-            filters: a `{field: value}` dict, a sequence of `FieldRule`, or an
+            filters: a `{field: value}` dict, a sequence of `FieldRule`/`AdvancedCriteria`, or an
                 `AdvancedCriteria` (in which case `filter_aggregator` is ignored)
             filter_aggregator: logical operator to combine multiple filters (default: Operator.AND)
             start_row: Starting index (0-based)
@@ -851,7 +852,7 @@ class ConnectionRemote(ConnectionAsync):
     async def list_objects(
         self,
         type_code: str,
-        filters: Optional[dict[str, Any] | Sequence[FieldRule] | AdvancedCriteria] = None,
+        filters: Optional[FilterLike] = None,
         filter_aggregator: Optional[Operator] = None,
         start_row: Optional[int] = None,
         max_rows: Optional[int] = None,
@@ -1407,7 +1408,7 @@ class ConnectionLocal(ConnectionAsync):
     async def list_objects(
         self,
         type_code: str,
-        filters: Optional[dict[str, Any] | Sequence[FieldRule] | AdvancedCriteria] = None,
+        filters: Optional[FilterLike] = None,
         filter_aggregator: Optional[Operator] = None,
         start_row: Optional[int] = None,
         max_rows: Optional[int] = None,
@@ -1805,7 +1806,7 @@ class ConnectionComposed(ConnectionAsync):
     async def list_objects(
         self,
         type_code: str,
-        filters: Optional[dict[str, Any] | Sequence[FieldRule] | AdvancedCriteria] = None,
+        filters: Optional[FilterLike] = None,
         filter_aggregator: Optional[Operator] = None,
         start_row: Optional[int] = None,
         max_rows: Optional[int] = None,
@@ -2133,7 +2134,7 @@ class ConnectionSync:
     def list_objects(
         self,
         type_code: str,
-        filters: Optional[dict[str, Any] | Sequence[FieldRule] | AdvancedCriteria] = None,
+        filters: Optional[FilterLike] = None,
         filter_aggregator: Optional[Operator] = None,
         start_row: Optional[int] = None,
         max_rows: Optional[int] = None,
