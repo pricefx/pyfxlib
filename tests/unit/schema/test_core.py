@@ -14,8 +14,8 @@
 
 from dataclasses import FrozenInstanceError
 
-import pytest
 from pydantic import ValidationError
+import pytest
 
 from tests.unit.backend_versions import supported_by_every_backend_from
 

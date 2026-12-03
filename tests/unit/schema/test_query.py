@@ -37,10 +37,12 @@ from pyfxlib.schema import (
     PADataSource,
     PAModelTable,
     PARollup,
+    PfxCamelCaseModel,
     Pipeline,
     PreviousStageFunctionAgg,
     PreviousStageRankOverFunction,
     QueryAnswer,
+    QueryModel,
     QueryTable,
     ResultColumnType,
     Source,
@@ -620,3 +622,32 @@ def test_a_table_model_without_a_group_is_rejected_when_defined() -> None:
 def test_unknown_schema_attribute_still_raises() -> None:
     with pytest.raises(AttributeError, match="NotAThing"):
         pyfxlib.schema.NotAThing  # noqa: B018
+
+
+def _public_models_sent_with_a_kind() -> set[type[PfxCamelCaseModel]]:
+    """The schema models a query sends with a fixed `kind`: what `QueryModel` must list."""
+    return {
+        model
+        for name, model in vars(pyfxlib.schema.query).items()
+        if not name.startswith("_")
+        and isinstance(model, type)
+        and issubclass(model, PfxCamelCaseModel)
+        and (kind := model.model_fields.get("kind")) is not None
+        and isinstance(kind.default, str)
+    }
+
+
+def test_every_public_model_sent_with_a_kind_is_a_query_model() -> None:
+    """A model added to the schema but not to `QueryModel` fails here."""
+    assert _public_models_sent_with_a_kind() == set(get_args(QueryModel))
+
+
+def test_every_public_model_sent_with_a_kind_is_final() -> None:
+    """The pyfxlib's query models are the source of truth: subclassing one is a type error."""
+    not_final = sorted(
+        model.__name__
+        for model in _public_models_sent_with_a_kind()
+        if not getattr(model, "__final__", False)
+    )
+
+    assert not not_final, f"{not_final} must be decorated with @final"

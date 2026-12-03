@@ -8,11 +8,19 @@
   (exported from `pyfxlib.schema`), the database it lives in: `PA` for datamarts, data sources,
   data feeds, rollups and model tables, `PB` for everything else. A query cannot join tables of
   different groups. A model without a default kind or a group is rejected when defined.
-- `QueryCompatibility`, `Usage`, `UsageCategory` and `Requirement` are exported from
-  `pyfxlib.lowlevel`, to check what a backend supports before building a query:
-  `QueryCompatibility.for_backend(version).supports_table(model, *fields)` tells whether a
-  backend supports a table model with its required fields and the optional `fields` named,
-  e.g. to hide tables the backend lacks.
+- Every Query API table, stage and expression model is `@final`: pyfxlib's models are the
+  source of truth, so type checkers reject subclassing one.
+- `QueryModel` (exported from `pyfxlib.schema`), the union of every Query API table, stage and
+  expression model.
+- `QueryCompatibility`, `Feature`, `Usage`, `UsageCategory` and `Requirement` are exported from
+  `pyfxlib.lowlevel`, to check what a backend supports before sending a query. A connection
+  gives it with `query_compatibility()` (or `QueryCompatibility.for_backend(version)`):
+  - `supports(feature, *fields)` tells whether the backend supports a `Feature`: a function
+    (`Operation`, `OperationAgg`, `RankOverOperation`, `WindowOperation`), a `LiteralValueType`,
+    or a `QueryModel` with its fields always sent and the optional `fields` named, e.g.
+    `supports(CompanyParameterRows, "target_date")` to hide what the backend lacks,
+  - `check(query)`, for a `Pipeline` or a lone `Table`, as a connection sends them, raises the
+    `UnsupportedQueryError` sending it would raise.
 
 ### Deprecated
 - `CompanyParametersRows`, an alias of `CompanyParameterRows` that warns on use, will be

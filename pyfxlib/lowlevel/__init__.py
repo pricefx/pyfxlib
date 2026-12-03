@@ -24,6 +24,7 @@ from pyfxlib.lowlevel.connection import (
     QUERY_META_TABLES_SINCE,
 )
 from pyfxlib.lowlevel.querycompat import (
+    Feature,
     QueryCompatibility,
     Requirement,
     UnsupportedQueryError,
@@ -39,6 +40,7 @@ __all__: list[str] = [
     "ConnectionSync",
     "NOTIFICATIONS_SINCE",
     "QUERY_META_TABLES_SINCE",
+    "Feature",
     "QueryCompatibility",
     "Requirement",
     "UnsupportedQueryError",

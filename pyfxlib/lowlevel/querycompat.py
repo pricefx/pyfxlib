@@ -28,8 +28,11 @@ What a backend accepts is a `QueryCompatibility`, built from the backend version
 connection keeps: fetched on the first call needing it, and kept for the connection lifetime. A
 backend upgraded meanwhile is only seen by a new connection.
 
-Callers can also ask before building a query: `QueryCompatibility.for_backend(version)` tells
-whether a backend supports a table model (`supports_table`).
+Callers can also ask before sending a query, from `query_compatibility()` of a connection or
+`QueryCompatibility.for_backend(version)`: `supports` tells whether the backend supports a
+`Feature` (a function, literal type, or `QueryModel`: a table, stage or expression model,
+with some of its fields), and `check` raises the `UnsupportedQueryError` a pipeline or a table
+would raise when sent.
 
 Only queries sent through a connection are adapted, and so are the tables and table kinds its
 `queryapi.meta` methods send: a `Pipeline` dumped and posted by other means is sent as is.
@@ -48,11 +51,24 @@ from dataclasses import dataclass
 from enum import StrEnum, unique
 import logging
 from types import MappingProxyType
-from typing import Any
+from typing import Any, get_args, TypeAlias
 
 from pydantic.fields import FieldInfo
 
-from pyfxlib.schema import BackendVersion, QueryTable, VersionBounds
+from pyfxlib.schema import (
+    BackendVersion,
+    LiteralValueType,
+    Operation,
+    OperationAgg,
+    Pipeline,
+    PreviousStageWindowFunctionCall,
+    QueryModel,
+    QueryTable,
+    RankOverOperation,
+    Table,
+    VersionBounds,
+    WindowOperation,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -119,6 +135,10 @@ class Usage:
     def __str__(self) -> str:
         """E.g. "table 'users'"."""
         return f"{self.category} {self.name!r}"
+
+
+# What the function a window function applies needs: it is only ever sent inside one.
+_WINDOW_FUNCTION = Usage(UsageCategory.KIND, "windowFunction")
 
 
 @dataclass(frozen=True)
@@ -310,6 +330,88 @@ def _field_usage(kind: str, name: str, field: FieldInfo) -> Usage:
     return Usage(UsageCategory.FIELD, f"{kind}.{field.serialization_alias or field.alias or name}")
 
 
+# What `QueryCompatibility.supports` can be asked about, as a query is built with it.
+Feature: TypeAlias = (
+    Operation
+    | OperationAgg
+    | RankOverOperation
+    | WindowOperation
+    | LiteralValueType
+    | type[QueryModel]
+)
+
+
+def _model_kind_usage(model: type[QueryModel]) -> Usage:
+    """The usage of the kind a `model` is sent with: a table, or a stage or expression kind."""
+    if issubclass(model, QueryTable):
+        return Usage(UsageCategory.TABLE, model.default_kind())
+    kind = model.model_fields["kind"].default
+    if not isinstance(kind, str):
+        raise TypeError(f"{model.__name__} is not a Query API model: it has no default kind")
+    return Usage(UsageCategory.KIND, kind)
+
+
+# The usage of the kind of each model of `QueryModel`: a member without one fails on import.
+_MODEL_KIND_USAGES: Mapping[type[QueryModel], Usage] = MappingProxyType(
+    {model: _model_kind_usage(model) for model in get_args(QueryModel)}
+)
+
+
+def _model_usages(model: type[QueryModel], fields: tuple[str, ...]) -> tuple[Usage, ...]:
+    """The usages of a query sending a `model`, with the optional `fields` named set.
+
+    The fields always sent always count: the required ones, and the optional ones whose default
+    is not None.
+    """
+    usage = _MODEL_KIND_USAGES.get(model)
+    if usage is None:
+        # Only reachable by a caller ignoring the `Feature` type, the query models being final.
+        parent = next((base for base in model.__mro__[1:] if base in _MODEL_KIND_USAGES), None)
+        if parent is not None:
+            raise TypeError(
+                f"{model.__name__} subclasses the Query API model {parent.__name__}, which is"
+                f" final: use {parent.__name__} itself"
+            )
+        if issubclass(model, QueryTable):
+            raise TypeError(
+                f"{model.__name__} is not a Query API table: queries only accept the tables of"
+                " `Table`"
+            )
+        raise TypeError(f"{model.__name__} is not a Query API model: see `QueryModel`")
+    unknown = [name for name in fields if name not in model.model_fields or name == "kind"]
+    if unknown:
+        raise ValueError(f"{model.__name__} has no field {', '.join(map(repr, unknown))}")
+    return (
+        usage,
+        *(
+            _field_usage(usage.name, name, field)
+            for name, field in model.model_fields.items()
+            if name != "kind"
+            and (field.is_required() or field.default is not None or name in fields)
+        ),
+        *((_WINDOW_FUNCTION,) if model is PreviousStageWindowFunctionCall else ()),
+    )
+
+
+def _feature_usages(feature: Feature, fields: tuple[str, ...]) -> tuple[Usage, ...]:
+    """The usages of a query using `feature`, with the optional `fields` named set."""
+    if fields and not isinstance(feature, type):
+        raise TypeError(f"Only a model takes fields, not {feature!r}")
+    if isinstance(feature, (Operation, OperationAgg, RankOverOperation)):
+        return (Usage(UsageCategory.FUNCTION, feature.value),)
+    if isinstance(feature, WindowOperation):
+        # The function a window function applies needs no more than window functions.
+        return (_WINDOW_FUNCTION,)
+    if isinstance(feature, LiteralValueType):
+        return (Usage(UsageCategory.LITERAL_TYPE, feature.value),)
+    if isinstance(feature, type):
+        return _model_usages(feature, fields)
+    raise TypeError(
+        f"{feature!r} is not a Feature: a function, window function or literal type enum"
+        " member, or a QueryModel"
+    )
+
+
 class UnsupportedQueryError(RuntimeError):
     """A query uses what the backend it is sent to does not support."""
 
@@ -353,13 +455,17 @@ def _usages(node: Any, *, is_table: bool = False, is_window_call: bool = False) 
     elif isinstance(node, dict):
         kind = node.get("kind")
         for key, value in node.items():
+            if kind == "literal" and key == "value":
+                # Data, not query: a value shaped like a query node uses nothing.
+                continue
             yield from _usages(
                 value,
                 is_table=key == "table" and isinstance(value, dict),
                 is_window_call=kind == "windowFunction" and key == "function",
             )
         if isinstance(kind, str):
-            yield Usage(UsageCategory.TABLE if is_table else UsageCategory.KIND, kind)
+            # Named by str(), as a query dumped in python mode holds enum members, not strings.
+            yield Usage(UsageCategory.TABLE if is_table else UsageCategory.KIND, str(kind))
             for key, value in node.items():
                 if key != "kind" and value is not None:
                     yield Usage(UsageCategory.FIELD, f"{kind}.{key}")
@@ -368,9 +474,9 @@ def _usages(node: Any, *, is_table: bool = False, is_window_call: bool = False) 
                 and not is_window_call
                 and isinstance(name := node.get("name"), str)
             ):
-                yield Usage(UsageCategory.FUNCTION, name)
+                yield Usage(UsageCategory.FUNCTION, str(name))
             if kind == "literal" and isinstance(type_ := node.get("type"), str):
-                yield Usage(UsageCategory.LITERAL_TYPE, type_)
+                yield Usage(UsageCategory.LITERAL_TYPE, str(type_))
 
 
 @dataclass(frozen=True)
@@ -391,31 +497,41 @@ class QueryCompatibility:
         }
         return cls(version, MappingProxyType(unsupported))
 
-    def supports_table(self, table: type[QueryTable], *fields: str) -> bool:
-        """Whether the backend can query tables of the `table` model, with `fields` set.
+    def supports(self, feature: Feature, *fields: str) -> bool:
+        """Whether the backend supports `feature` with `fields` set.
 
-        The fields always sent always count: the required ones, and the optional ones whose
-        default is not None. Any other optional field counts only when named in `fields`, by its
-        model attribute name, e.g. `supports_table(CompanyParameterRows, "target_date")`.
+        `feature` is a function, e.g. `Operation.SAFE_DIV`, a literal type, or a `QueryModel`:
+        the model of a table, stage or expression, e.g. `CompanyParameterRows`. The fields
+        of a model always sent always count: the required ones, and the optional ones whose
+        default is not None. Any other optional field counts only when named in `fields`, by
+        its model attribute name, e.g. `CompanyParameterRows, "target_date"`.
 
         Raises:
-            ValueError: if a name of `fields` is not a field of `table`.
+            TypeError: if `fields` are given with a function or literal type, or, ignoring the
+                `Feature` type, `feature` is no `Feature`, such as the string "safeDiv", or no
+                `QueryModel`, such as `QueryTable`, `Frame` or a subclass of a query model.
+            ValueError: if a name of `fields` is not a field of the model.
         """
-        kind = table.default_kind()
-        unknown = [name for name in fields if name not in table.model_fields or name == "kind"]
-        if unknown:
-            raise ValueError(f"{table.__name__} has no field {', '.join(map(repr, unknown))}")
-        used = [
-            _field_usage(kind, name, field)
-            for name, field in table.model_fields.items()
-            if name != "kind"
-            and (field.is_required() or field.default is not None or name in fields)
-        ]
-        return not any(
-            usage in self.unsupported for usage in (Usage(UsageCategory.TABLE, kind), *used)
-        )
+        return not any(usage in self.unsupported for usage in _feature_usages(feature, fields))
 
-    def check(self, usages: Iterable[Usage]) -> None:
+    def check(self, query: Pipeline | Table) -> None:
+        """Raise the `UnsupportedQueryError` sending `query` to the backend would raise.
+
+        Args:
+            query: what a connection sends: a `Pipeline`, to `query_meta` or `query_execute`,
+                or a lone table such as `Users()`, to `query_meta_table`. Only the table is
+                checked, not whether the backend has `queryapi.meta/table`. A query held as
+                sent on the wire is checked once validated, e.g. by `Pipeline.model_validate`.
+        Raises:
+            UnsupportedQueryError: if the query uses anything the backend does not support.
+        """
+        # Dumped in python mode: only kinds, names and types count, not literal values,
+        # which may not even be JSON serializable.
+        wire = query.model_dump()
+        # A table is only told apart by where it sits in a query: here, at the root.
+        self._check_usages(_usages(wire, is_table=isinstance(query, QueryTable)))
+
+    def _check_usages(self, usages: Iterable[Usage]) -> None:
         """Raise `UnsupportedQueryError` listing every usage the backend does not support."""
         unsupported = {
             usage: self.unsupported[usage] for usage in usages if usage in self.unsupported
@@ -486,7 +602,7 @@ async def adapt_query_to_backend(
     gated = {usage for usage in _usages(adapted) if usage in _REQUIREMENTS}
     if renamed or gated:
         backend = await compatibility()
-        backend.check(gated)
+        backend._check_usages(gated)
         for table, rename in renamed:
             backend.adapt_table(table, rename)
     return adapted
