@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.1.0] - 2026-11-23
+## [2.1.0] - 2026-12-07
 
 ### Added
 - `QueryTable`, the base of every Query API table model. Its `default_kind()` returns the
