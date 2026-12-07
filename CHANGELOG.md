@@ -21,6 +21,12 @@
     `supports(CompanyParameterRows, "target_date")` to hide what the backend lacks,
   - `check(query)`, for a `Pipeline` or a lone `Table`, as a connection sends them, raises the
     `UnsupportedQueryError` sending it would raise.
+- `LogicInput` keeps more of what `list_model_logic_parameters` answers, so that the inputs of
+  a model dashboard can be described: `url` (the logic of an embedded configurator), `value`
+  (the value the logic gives, e.g. its default), `formatting_options` (with the `tab` of a
+  multitab dashboard), `value_options`, `parameter_config` (e.g. the option labels),
+  `required`, `read_only`, and the `inputs` of a `ROW` or a `COLLAPSE`. All are optional, so
+  existing callers are not affected.
 
 ### Deprecated
 - `CompanyParametersRows`, an alias of `CompanyParameterRows` that warns on use, will be
