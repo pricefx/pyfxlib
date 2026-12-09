@@ -304,14 +304,15 @@ class AdvancedCriteria(PfxCamelCaseModel):
     @classmethod
     def from_filters(
         cls,
-        filters: dict[str, Any] | Sequence[FieldRule] | AdvancedCriteria,
+        filters: FilterLike,
         filter_aggregator: Operator = Operator.AND,
     ) -> AdvancedCriteria:
-        """Normalize a `dict`, a sequence of `FieldRule` or an `AdvancedCriteria`.
+        """Normalize a `dict`, a sequence of rules/criteria, or an `AdvancedCriteria`.
 
         Args:
             filters: a `{field: value}` dict (equality match per key), a sequence of
-                `FieldRule`, or an already-built `AdvancedCriteria` (returned as-is).
+                `FieldRule`/`AdvancedCriteria` (nested criteria are kept as-is), or an
+                already-built `AdvancedCriteria` (returned as-is).
             filter_aggregator: how multiple conditions are combined, for the
                 `dict`/sequence forms (default: `and`). Ignored for `AdvancedCriteria`.
         """
@@ -323,6 +324,8 @@ class AdvancedCriteria(PfxCamelCaseModel):
 
 
 AdvancedCriteria.model_rebuild()
+
+FilterLike: TypeAlias = dict[str, Any] | Sequence[FieldRule | AdvancedCriteria] | AdvancedCriteria
 
 
 @unique

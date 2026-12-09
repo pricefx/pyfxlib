@@ -23,15 +23,19 @@ import pytest
 import pyfxlib.schema
 from pyfxlib.schema import (
     AddColumns,
+    AdvancedCriteria,
     Aggregate,
     AggregateScalarFunction,
     CompanyParameterRows,
+    FieldRule,
     Filter,
+    FilterOperator,
     Frame,
     HistoricalConditionRecords,
     JoinTable,
     LiteralValue,
     LiteralValueType,
+    Operator,
     PADataFeed,
     PADatamart,
     PADataSource,
@@ -651,3 +655,16 @@ def test_every_public_model_sent_with_a_kind_is_final() -> None:
     )
 
     assert not not_final, f"{not_final} must be decorated with @final"
+
+
+def test_from_filters_keeps_nested_criteria_as_is() -> None:
+    rule = FieldRule(field_name="sku", operator=FilterOperator.EQUALS, value="A")
+    nested = AdvancedCriteria(
+        operator=Operator.AND,
+        criteria=[FieldRule(field_name="price", operator=FilterOperator.GREATERTHAN, value=1)],
+    )
+
+    criteria = AdvancedCriteria.from_filters([rule, nested], Operator.OR)
+
+    assert criteria.operator == Operator.OR
+    assert list(criteria.criteria) == [rule, nested]

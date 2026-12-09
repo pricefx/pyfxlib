@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.2.0] - Unreleased
+
+### Added
+- The `filters` argument of `AdvancedCriteria.from_filters`, `list_objects` and the other
+  filtered connection and domain methods is typed to accept a sequence mixing `FieldRule` and
+  `AdvancedCriteria`, which they already handled at runtime: nested criteria are kept as-is
+  under the `filter_aggregator`. The accepted forms are named by the new `FilterLike` type alias,
+  exported from `pyfxlib.schema`.
+
 ## [2.1.0] - 2026-12-07
 
 ### Added
